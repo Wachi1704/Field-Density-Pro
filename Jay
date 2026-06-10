@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Field Density Test Report</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Sarabun', sans-serif; background-color: #f1f5f9; }
+        
+        .input-group { border-bottom: 1px dashed #e2e8f0; padding: 0.5rem 0; display: flex; justify-content: space-between; align-items: center; }
+        .input-group:last-child { border-bottom: none; }
+        .label-container { flex: 1; padding-right: 1rem; }
+        .label-en { font-size: 0.875rem; font-weight: 600; color: #334155; }
+        .label-th { font-size: 0.75rem; color: #64748b; }
+        .input-field { width: 100px; text-align: right; padding: 0.375rem; border: 1px solid #cbd5e1; border-radius: 0.375rem; outline: none; transition: border-color 0.2s; }
+        .input-field:focus { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.1); }
+        .calc-row { background-color: #f8fafc; border-radius: 0.375rem; padding: 0.375rem 0.5rem; margin-top: 0.25rem; display: flex; justify-content: space-between; font-size: 0.875rem; }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        
+        /* Sand Diagram Styles */
+        .jar-shape { border-radius: 10px 10px 0 0; border: 2px solid #94a3b8; border-bottom: none; position: relative; overflow: hidden; background: rgba(255,255,255,0.5); }
+        .cone-shape { width: 0; height: 0; border-left: 25px solid transparent; border-right: 25px solid transparent; border-bottom: 30px solid #94a3b8; transform: rotate(180deg); margin: 0 auto; }
+        .sand-fill { background: #fcd34d; position: absolute; bottom: 0; left: 0; right: 0; transition: height 0.5s ease-in-out; display: flex; align-items: center; justify-content: center; }
+        .hole-shape { border-radius: 0 0 40px 40px; border: 2px dashed #94a3b8; border-top: none; position: relative; overflow: hidden; }
+        .hole-sand-fill { background: #fcd34d; position: absolute; bottom: 0; left: 0; right: 0; transition: height 0.5s ease-in-out; height: 0%; display: flex; align-items: center; justify-content: center; }
+
+        /* Print Optimization (1 Page Setup) */
+        @media print {
+            @page { size: A4 portrait; margin: 10mm; }
+            body { background: white; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .no-print { display: none !important; }
+            
+            .main-container { max-width: 100% !important; padding: 0 !important; }
+            .print-flex-container { display: flex !important; flex-direction: row !important; gap: 15px !important; }
+            .print-col-left { width: 66% !important; }
+            .print-col-right { width: 34% !important; }
+            
+            .bg-white { box-shadow: none !important; border: 1px solid #e2e8f0 !important; padding: 12px !important; margin-bottom: 12px !important; }
+            .input-group { padding: 3px 0 !important; }
+            .input-field { border: none !important; border-bottom: 1px dotted #94a3b8 !important; border-radius: 0 !important; padding: 0 !important; width: 70px !important; background: transparent !important; }
+            
+            /* Simplify Dashboard for print */
+            #statusHeader { display: none !important; }
+            .gauge-container { display: none !important; }
+            .print-only-compaction { display: block !important; text-align: center; font-size: 24px; font-weight: bold; margin-bottom: 10px; border-bottom: 2px solid #e2e8f0; padding-bottom: 5px; }
+            
+            .print-header-show { display: flex !important; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #1e293b; padding-bottom: 10px; margin-bottom: 15px; }
+        }
+        
+        .print-header-show { display: none; }
+        .print-only-compaction { display: none; }
+    </style>
+</head>
+<body class="p-4 md:p-6 text-slate-800">
+    <!-- Screen Navbar -->
+    <nav class="bg-white shadow-sm sticky top-0 z-40 no-print rounded-xl mb-6 mx-auto max-w-6xl">
+        <div class="px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 bg-blue-50 rounded-lg flex items-center justify-center shadow-inner border border-blue-100 p-1">
+                        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full text-blue-600">
+                            <path d="M7 2L17 2L15 9L9 9L7 2Z" fill="currentColor" opacity="0.3"/>
+                            <path d="M12 9V11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                            <path d="M4 22L11.5 11H12.5L20 22H4Z" fill="currentColor"/>
+                            <path d="M3 22H21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-lg font-bold text-slate-800 leading-tight">Field Density Pro</h1>
+                        <p class="text-[10px] text-slate-500 uppercase tracking-widest">Compaction Test Report</p>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-2">
+                    <button onclick="switchTab('test')" id="btnTabTest" class="px-4 py-2 rounded-lg bg-blue-50 text-blue-700 font-medium transition-colors text-sm">
+                        <i class="fas fa-edit mr-2"></i>Test Form
+                    </button>
+                    <button onclick="switchTab('history')" id="btnTabHistory" class="px-4 py-2 rounded-lg text-slate-600 hover:bg-slate-100 font-medium transition-colors text-sm">
+                        <i class="fas fa-history mr-2"></i>History
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-6xl mx-auto main-container">
+        
+        <!-- Print Header -->
+        <div class="print-header-show">
+            <div>
+                <h1 class="text-2xl font-bold text-slate-800 uppercase">Field Density Test Report</h1>
+                <p class="text-sm text-slate-500 mt-1">รายงานผลการทดสอบความหนาแน่นของดินในสนาม (Sand Cone Method)</p>
+            </div>
+            <div class="text-right text-sm">
+                <p class="font-bold">Date: <span id="printDate" class="font-normal border-b border-dotted border-slate-400 inline-block w-24 text-center"></span></p>
+            </div>
+        </div>
+
+        <!-- ======================= TAB: TEST ======================= -->
+        <div id="tabTest" class="block animate-fade-in">
+            <div class="flex flex-col lg:flex-row gap-6 print-flex-container">
+                
+                <!-- Left Column: Input Form -->
+                <div class="w-full lg:w-2/3 space-y-4 print-col-left">
+                    
+                    <!-- General Information -->
+                    <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+                        <div class="flex justify-between items-center mb-4 border-b pb-2 no-print">
+                            <h2 class="font-bold text-lg text-slate-800"><i class="fas fa-info-circle text-blue-500 mr-2"></i>General Information</h2>
+                            <button onclick="saveCurrentTest()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-1.5 rounded text-sm shadow transition-colors flex items-center gap-1 font-medium">
+                                <i class="fas fa-save"></i> Save Data
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4 mb-4">
+                            <div>
+                                <label class="block text-sm font-bold text-slate-700">RFI No. <span class="text-xs font-normal text-slate-500">(เลขที่เอกสาร)</span></label>
+                                <input type="text" id="rfiNo" class="w-full p-2 border border-slate-300 rounded mt-1 outline-none focus:border-blue-500 text-sm" placeholder="-">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-bold text-slate-700">Location <span class="text-xs font-normal text-slate-500">(จุดทดสอบ)</span></label>
+                                <input type="text" id="testLocation" class="w-full p-2 border border-slate-300 rounded mt-1 outline-none focus:border-blue-500 text-sm" placeholder="STA. ">
+                            </div>
+                        </div>
+                        <!-- Proctor Ref -->
+                        <div class="border-t pt-3">
+                            <label class="block text-sm font-bold text-slate-700 mb-1">Proctor Reference <span class="text-xs font-normal text-slate-500">(ข้อมูลดินอ้างอิง)</span></label>
+                            <div class="flex gap-2">
+                                <select id="proctorSelect" class="flex-1 p-2 border border-slate-300 rounded outline-none focus:border-blue-500 bg-slate-50 text-sm" onchange="loadProctor()">
+                                    <option value="custom">-- Custom --</option>
+                                    <!-- Populated by JS -->
+                                </select>
+                                <button onclick="openProctorModal()" class="px-3 py-2 bg-slate-800 text-white rounded hover:bg-slate-700 no-print transition-colors text-sm" title="Manage DB">
+                                    <i class="fas fa-database"></i> Manage
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Calibration -->
+                    <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 border-l-4 border-l-blue-500">
+                        <div class="flex justify-between items-center mb-3 border-b border-dashed pb-3 no-print">
+                            <div class="label-en">Select Equipment <span class="label-th block">(เลือกชุดอุปกรณ์ Sand Cone)</span></div>
+                            <div class="flex gap-1 w-1/2">
+                                <select id="sandConeSelect" class="flex-1 p-1.5 border rounded outline-none focus:border-blue-500 bg-slate-50 text-sm" onchange="loadSandCone()">
+                                    <option value="custom">-- Custom --</option>
+                                </select>
+                                <button onclick="openSandConeModal()" class="px-2 py-1.5 bg-slate-800 text-white rounded hover:bg-slate-700 transition-colors text-sm">
+                                    <i class="fas fa-cog"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="input-group">
+                            <div class="label-container">
+                                <div class="label-en">A. Bulk density of sand</div>
+                                <div class="label-th">(ความหนาแน่นทรายอ้างอิง)</div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <input type="number" id="valA" class="input-field" value="1.429" step="0.001" oninput="calculate()"> <span class="text-xs text-slate-500 w-8">g/cm³</span>
+                            </div>
+                        </div>
+                        <div class="input-group">
+                            <div class="label-container">
+                                <div class="label-en">B. Mass of sand to fill funnel</div>
+                                <div class="label-th">(น้ำหนักทรายในกรวย)</div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <input type="number" id="valB" class="input-field" value="1821" step="1" oninput="calculate()"> <span class="text-xs text-slate-500 w-8">g</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Section C: Moisture -->
+                    <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 border-l-4 border-l-amber-500">
+                        <h2 class="font-bold text-slate-800 mb-2 border-b pb-1 text-sm uppercase">C. Moisture Content Determination</h2>
+                        
+                        <div class="input-group">
+                            <div class="label-container"><div class="label-en">1. Moisture mass of sample + container</div><div class="label-th">(ดินเปียก + กระป๋อง)</div></div>
+                            <div class="flex items-center gap-2"><input type="number" id="valC1" class="input-field" placeholder="0" oninput="calculate()"> <span class="text-xs text-slate-500 w-8">g</span></div>
+                        </div>
+                        <div class="input-group">
+                            <div class="label-container"><div class="label-en">2. Dry mass of sample + container</div><div class="label-th">(ดินแห้ง + กระป๋อง)</div></div>
+                            <div class="flex items-center gap-2"><input type="number" id="valC2" class="input-field" placeholder="0" oninput="calculate()"> <span class="text-xs text-slate-500 w-8">g</span></div>
+                        </div>
+                        <div class="input-group">
+                            <div class="label-container"><div class="label-en">3. Mass of container</div><div class="label-th">(น้ำหนักกระป๋อง)</div></div>
+                            <div class="flex items-center gap-2"><input type="number" id="valC3" class="input-field" placeholder="0" oninput="calculate()"> <span class="text-xs text-slate-500 w-8">g</span></div>
+                        </div>
+
+                        <div class="calc-row"><span class="text-slate-600">4. Moisture mass (1 - 3)</span><span id="outC4" class="font-medium pr-10">0.00 g</span></div>
+                        <div class="calc-row"><span class="text-slate-600">5. Dry mass of sample (2 - 3)</span><span id="outC5" class="font-medium pr-10">0.00 g</span></div>
+                        <div class="calc-row font-bold text-amber-700 bg-amber-50"><span>6. Moisture Content (%)</span><span id="outC6" class="pr-10">0.00 %</span></div>
+                        
+                        <div class="input-group mt-2 pt-2 border-t border-dashed">
+                            <div class="label-container"><div class="label-en text-amber-600">7. Optimum Moisture Content (OMC)</div><div class="label-th">(ความชื้นอ้างอิงจาก Lab)</div></div>
+                            <div class="flex items-center gap-2">
+                                <input type="number" id="valOMC" class="input-field border-amber-300 bg-amber-50" value="10.40" oninput="calculate()"> <span class="text-xs text-slate-500 w-8">%</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Section D: Density -->
+                    <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 border-l-4 border-l-emerald-500">
+                        <h2 class="font-bold text-slate-800 mb-2 border-b pb-1 text-sm uppercase">D. Unit Weight Determination</h2>
+                        
+                        <div class="input-group bg-slate-50 px-2 rounded mb-2 border border-slate-100">
+                            <div class="label-container"><div class="label-en text-emerald-700">Mass of wet soil from hole</div><div class="label-th">(น้ำหนักดินเปียกที่ขุดจากหลุม)</div></div>
+                            <div class="flex items-center gap-2"><input type="number" id="wetSoilHole" class="input-field border-emerald-300" placeholder="0" oninput="calculate()"> <span class="text-xs text-slate-500 w-8">g</span></div>
+                        </div>
+                        
+                        <div class="input-group">
+                            <div class="label-container"><div class="label-en">1. Mass of apparatus + sand (before)</div><div class="label-th">(ขวด+ทราย ก่อนเท)</div></div>
+                            <div class="flex items-center gap-2"><input type="number" id="valD1" class="input-field" placeholder="0" oninput="calculate()"> <span class="text-xs text-slate-500 w-8">g</span></div>
+                        </div>
+                        <div class="input-group">
+                            <div class="label-container"><div class="label-en">2. Mass of apparatus + sand (after)</div><div class="label-th">(ขวด+ทราย หลังเท)</div></div>
+                            <div class="flex items-center gap-2"><input type="number" id="valD2" class="input-field" placeholder="0" oninput="calculate()"> <span class="text-xs text-slate-500 w-8">g</span></div>
+                        </div>
+
+                        <div class="calc-row"><span class="text-slate-600">3. Mass of sand used (1 - 2)</span><span id="outD3" class="font-medium pr-10">0.0 g</span></div>
+                        <div class="calc-row"><span class="text-slate-600">4. Mass of sand in hole (3 - B)</span><span id="outD4" class="font-medium pr-10">0.0 g</span></div>
+                        <div class="calc-row"><span class="text-slate-600">5. Volume of hole (4 ÷ A)</span><span id="outD5" class="font-medium pr-10">0.0 cm³</span></div>
+                        <div class="calc-row"><span class="text-slate-600">6. Wet Density (Wet soil ÷ 5)</span><span id="outD6" class="font-medium pr-10 text-blue-600">0.000 g/cm³</span></div>
+                        <div class="calc-row font-bold bg-emerald-50 text-emerald-700"><span>7. Dry Density</span><span id="outD7" class="pr-10">0.000 g/cm³</span></div>
+                        
+                        <div class="input-group mt-2 pt-2 border-t border-dashed">
+                            <div class="label-container"><div class="label-en text-emerald-600">Maximum Dry Density (MDD)</div><div class="label-th">(ความหนาแน่นแห้งสูงสุด Lab)</div></div>
+                            <div class="flex items-center gap-2">
+                                <input type="number" id="valMDD" class="input-field border-emerald-300 bg-emerald-50" value="2.03" oninput="calculate()"> <span class="text-xs text-slate-500 w-8">g/cm³</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Column: Visual Dashboard -->
+                <div class="w-full lg:w-1/3 space-y-4 print-col-right">
+                    
+                    <button class="w-full bg-slate-800 hover:bg-slate-900 text-white py-3 rounded-xl shadow-lg transition-colors font-medium no-print flex items-center justify-center gap-2" onclick="window.print()">
+                        <i class="fas fa-print"></i> Print Report
+                    </button>
+
+                    <!-- Editable Target Compaction -->
+                    <div class="bg-white p-4 rounded-xl shadow-sm border border-blue-200">
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-sm font-bold text-blue-800">Target Compaction</label>
+                            <div class="flex items-center gap-1">
+                                <input type="number" id="targetCompaction" class="w-16 p-1 border border-blue-300 rounded text-center font-bold text-blue-700 outline-none" value="95" oninput="calculate()">
+                                <span class="text-sm font-bold text-slate-500">%</span>
+                            </div>
+                        </div>
+                        <p class="text-[10px] text-slate-500">(ค่าความอัดแน่นที่ต้องการ)</p>
+                    </div>
+
+                    <!-- Status Card -->
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden print:border-slate-800">
+                        <div id="statusHeader" class="bg-slate-500 text-white text-center py-2 transition-colors duration-300">
+                            <div id="statusText" class="text-lg font-black uppercase tracking-wider">WAITING</div>
+                        </div>
+                        
+                        <!-- Print Only Text -->
+                        <div class="print-only-compaction">
+                            <span class="text-xs font-normal text-slate-500 block uppercase">Degree of Compaction</span>
+                            <span id="printTxtComp">0.0%</span>
+                        </div>
+
+                        <div class="p-4 flex flex-col items-center">
+                            <!-- Dual Gauges -->
+                            <div class="flex justify-center gap-4 w-full mb-4">
+                                <!-- Compaction Gauge -->
+                                <div class="text-center w-1/2 gauge-container">
+                                    <div class="relative w-20 h-20 mx-auto">
+                                        <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
+                                            <circle cx="50" cy="50" r="40" fill="transparent" stroke="#e2e8f0" stroke-width="8" />
+                                            <circle id="gaugeComp" cx="50" cy="50" r="40" fill="transparent" stroke="#3b82f6" stroke-width="8" stroke-dasharray="251.2" stroke-dashoffset="251.2" class="transition-all duration-1000 ease-out" />
+                                        </svg>
+                                        <div class="absolute inset-0 flex flex-col items-center justify-center">
+                                            <span id="txtComp" class="text-lg font-bold text-slate-700">0</span>
+                                        </div>
+                                    </div>
+                                    <p class="text-[10px] text-slate-500 uppercase mt-1 font-bold">% Compaction</p>
+                                </div>
+                                
+                                <!-- Moisture Indicator -->
+                                <div class="text-center w-1/2 flex flex-col justify-center items-center bg-slate-50 rounded-lg border border-slate-100 p-2 print:border-none print:bg-transparent">
+                                    <p class="text-[10px] text-slate-500 uppercase font-bold mb-1">Moisture Error</p>
+                                    <div id="txtMoistureDiff" class="text-lg font-black text-slate-400">-</div>
+                                    <p class="text-[9px] text-slate-400">Tolerance ±2%</p>
+                                </div>
+                            </div>
+
+                            <!-- Sand Cone Visual Diagram -->
+                            <div class="w-full bg-slate-100 rounded-xl p-3 mt-2 print:bg-white print:border print:border-slate-200">
+                                <h3 class="text-[10px] font-bold text-center text-slate-600 mb-2 uppercase tracking-wider">Simulation<br><span class="text-[9px] font-normal text-slate-400">(ปริมาณทรายจำลอง)</span></h3>
+                                
+                                <div class="relative w-full h-48 flex flex-col items-center justify-start">
+                                    <!-- Sand Jar Text -->
+                                    <div class="absolute right-2 top-8 text-right z-20">
+                                        <div class="text-[10px] text-slate-500">In Jar (ในขวด)</div>
+                                        <div id="jarSandText" class="text-sm font-bold text-slate-700">0 g</div>
+                                    </div>
+
+                                    <!-- Jar -->
+                                    <div class="jar-shape w-14 h-20 bg-white z-10">
+                                        <div id="visualJarSand" class="sand-fill" style="height: 100%;"></div>
+                                        <div class="absolute inset-0 border-b border-dashed border-slate-400 opacity-30" style="top:50%"></div>
+                                    </div>
+                                    
+                                    <!-- Valve/Cone -->
+                                    <div class="cone-shape z-10 relative">
+                                        <div class="absolute w-8 h-2 bg-slate-600 -top-2 left-1/2 transform -translate-x-1/2"></div>
+                                    </div>
+                                    <!-- Base Plate -->
+                                    <div class="w-28 h-1.5 bg-slate-700 z-10 rounded-full mt-[-2px]"></div>
+                                    <!-- Ground Level -->
+                                    <div class="absolute w-full border-t border-dashed border-emerald-600/50" style="top: 108px; z-index: 5;"></div>
+                                    
+                                    <!-- Hole -->
+                                    <div class="hole-shape w-24 h-16 bg-[#7c2d12]/10 mt-[-2px] z-0">
+                                        <div id="visualHoleSand" class="hole-sand-fill"></div>
+                                    </div>
+
+                                    <!-- Sand Hole Text -->
+                                    <div class="absolute left-2 bottom-4 text-left z-20">
+                                        <div class="text-[10px] text-slate-500">In Hole (ในหลุม)</div>
+                                        <div id="holeSandText" class="text-sm font-bold text-amber-700">0 g</div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ======================= TAB: HISTORY ======================= -->
+        <div id="tabHistory" class="hidden animate-fade-in no-print">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="p-5 border-b border-slate-200 flex justify-between items-center bg-slate-50">
+                    <h2 class="font-bold text-lg text-slate-800"><i class="fas fa-list text-blue-500 mr-2"></i>History Record</h2>
+                    <button onclick="clearAllHistory()" class="text-sm text-red-500 hover:text-red-700">Clear All</button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-100 text-slate-600 text-sm">
+                                <th class="p-3 border-b">Date</th>
+                                <th class="p-3 border-b">RFI No.</th>
+                                <th class="p-3 border-b">Location</th>
+                                <th class="p-3 border-b">Proctor Ref</th>
+                                <th class="p-3 border-b text-right">% Compaction</th>
+                                <th class="p-3 border-b text-center">Status</th>
+                                <th class="p-3 border-b text-center">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="historyTableBody" class="text-sm">
+                            <!-- Filled by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ======================= PROCTOR DB MODAL ======================= -->
+    <div id="proctorModal" class="fixed inset-0 bg-slate-900 bg-opacity-50 hidden z-[100] flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
+            <div class="p-5 border-b border-slate-200 flex justify-between items-center bg-slate-50">
+                <h2 class="font-bold text-lg text-slate-800"><i class="fas fa-database text-blue-600 mr-2"></i>Proctor Reference Database</h2>
+                <button onclick="closeProctorModal()" class="text-slate-400 hover:text-slate-600"><i class="fas fa-times text-xl"></i></button>
+            </div>
+            <div class="flex flex-col md:flex-row overflow-hidden flex-1">
+                <div class="w-full md:w-1/3 bg-slate-50 p-5 border-b md:border-b-0 md:border-r border-slate-200 overflow-y-auto">
+                    <h3 class="font-semibold text-slate-700 mb-4 pb-2 border-b" id="modalFormTitle">Add New Reference</h3>
+                    <input type="hidden" id="editProctorId" value="">
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block text-sm font-medium text-slate-600 mb-1">Group (กลุ่ม)</label>
+                            <input type="text" id="procGroup" class="w-full p-2 border rounded outline-none" placeholder="e.g., TSE, GSE, Import">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-600 mb-1">Location (จุดอ้างอิง)</label>
+                            <input type="text" id="procLocation" class="w-full p-2 border rounded outline-none" placeholder="e.g., Existing, Import soil">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-600 mb-1">Test Type (ประเภท)</label>
+                            <select id="procType" class="w-full p-2 border rounded outline-none bg-white">
+                                <option value="Standard">Standard Proctor</option>
+                                <option value="Modified">Modified Proctor</option>
+                                <option value="Other">Other (อื่นๆ)</option>
+                            </select>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3 pt-2">
+                            <div>
+                                <label class="block text-sm font-medium text-slate-600 mb-1">OMC (%)</label>
+                                <input type="number" id="procOMC" step="0.01" class="w-full p-2 border rounded border-amber-300">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-600 mb-1">MDD (g/cm³)</label>
+                                <input type="number" id="procMDD" step="0.001" class="w-full p-2 border rounded border-emerald-300">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-6 flex gap-2">
+                        <button onclick="saveProctorForm()" class="flex-1 bg-blue-600 text-white py-2 rounded hover:bg-blue-700 font-medium">Save</button>
+                        <button onclick="resetProctorForm()" class="px-4 bg-slate-200 text-slate-700 py-2 rounded hover:bg-slate-300">Clear</button>
+                    </div>
+                </div>
+                <div class="w-full md:w-2/3 p-0 overflow-y-auto bg-white">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead class="sticky top-0 bg-white shadow-sm z-10">
+                            <tr class="text-slate-500">
+                                <th class="p-3 border-b font-medium">Group</th>
+                                <th class="p-3 border-b font-medium">Location</th>
+                                <th class="p-3 border-b font-medium">Type</th>
+                                <th class="p-3 border-b font-medium">OMC</th>
+                                <th class="p-3 border-b font-medium">MDD</th>
+                                <th class="p-3 border-b font-medium text-center">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="proctorTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======================= SAND CONE DB MODAL ======================= -->
+    <div id="sandConeModal" class="fixed inset-0 bg-slate-900 bg-opacity-50 hidden z-[100] flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
+            <div class="p-5 border-b border-slate-200 flex justify-between items-center bg-slate-50">
+                <h2 class="font-bold text-lg text-slate-800"><i class="fas fa-tools text-blue-600 mr-2"></i>Sand Cone Equipment Manager</h2>
+                <button onclick="closeSandConeModal()" class="text-slate-400 hover:text-slate-600"><i class="fas fa-times text-xl"></i></button>
+            </div>
+            <div class="flex flex-col md:flex-row overflow-hidden flex-1">
+                <div class="w-full md:w-1/3 bg-slate-50 p-5 border-b md:border-b-0 md:border-r border-slate-200 overflow-y-auto">
+                    <h3 class="font-semibold text-slate-700 mb-4 pb-2 border-b" id="scFormTitle">Add New Equipment</h3>
+                    <input type="hidden" id="editSandConeId" value="">
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block text-sm font-medium text-slate-600 mb-1">Name (ชื่อชุดอุปกรณ์)</label>
+                            <input type="text" id="scName" class="w-full p-2 border rounded">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-600 mb-1">Bulk density of sand (A)</label>
+                            <input type="number" id="scDensity" step="0.001" class="w-full p-2 border rounded" placeholder="1.429">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-600 mb-1">Mass in funnel (B)</label>
+                            <input type="number" id="scConeWeight" step="1" class="w-full p-2 border rounded" placeholder="1821">
+                        </div>
+                    </div>
+                    <div class="mt-6 flex gap-2">
+                        <button onclick="saveSandConeForm()" class="flex-1 bg-blue-600 text-white py-2 rounded hover:bg-blue-700 font-medium">Save</button>
+                        <button onclick="resetSandConeForm()" class="px-4 bg-slate-200 text-slate-700 py-2 rounded hover:bg-slate-300">Clear</button>
+                    </div>
+                </div>
+                <div class="w-full md:w-2/3 p-0 overflow-y-auto bg-white">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead class="sticky top-0 bg-white shadow-sm z-10">
+                            <tr class="text-slate-500">
+                                <th class="p-3 border-b font-medium">Name</th>
+                                <th class="p-3 border-b font-medium">Density (g/cm³)</th>
+                                <th class="p-3 border-b font-medium">Cone Mass (g)</th>
+                                <th class="p-3 border-b font-medium text-center">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="sandConeTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Database Initialization & Version Control ---
+        const DB_VERSION = "1.3"; // Updated to force data refresh
+        const defaultProctorsData = [
+            { id: 't1', group: 'TSE', location: 'Existing', type: 'Standard', omc: 10.21, mdd: 1.63 },
+            { id: 't2', group: 'TSE', location: 'Existing', type: 'Modified', omc: 10.40, mdd: 1.66 },
+            { id: 't3', group: 'TSE', location: 'Boiler', type: 'Modified', omc: 10.57, mdd: 2.04 },
+            { id: 't4', group: 'TSE', location: 'FGT.', type: 'Modified', omc: 10.40, mdd: 2.07 },
+            { id: 't5', group: 'TSE', location: 'Bunker', type: 'Modified', omc: 10.40, mdd: 2.03 },
+            { id: 'g1', group: 'GSE', location: 'Existing', type: 'Standard', omc: 14.50, mdd: 1.83 },
+            { id: 'g2', group: 'GSE', location: 'Existing', type: 'Modified', omc: 10.20, mdd: 2.01 },
+            { id: 'g3', group: 'GSE', location: 'Boiler', type: 'Modified', omc: 10.64, mdd: 2.01 },
+            { id: 'g4', group: 'GSE', location: 'FGT.', type: 'Modified', omc: 10.20, mdd: 2.005 },
+            { id: 'g5', group: 'GSE', location: 'Bunker', type: 'Modified', omc: 10.34, mdd: 2.03 },
+            { id: 'i1', group: 'Import', location: 'Import soil', type: 'Modified', omc: 11.50, mdd: 2.10 }
+        ];
+
+        let currentVersion = localStorage.getItem('dbVersion');
+        if (currentVersion !== DB_VERSION) {
+            localStorage.setItem('proctorDB', JSON.stringify(defaultProctorsData));
+            localStorage.setItem('dbVersion', DB_VERSION);
+        }
+
+        let proctorDB = JSON.parse(localStorage.getItem('proctorDB'));
+
+        const defaultSandConesData = [
+            { id: 'sc1', name: 'Sand Cone Set 1', density: 1.429, coneWeight: 1821 },
+            { id: 'sc2', name: 'Sand Cone Set 2', density: 1.415, coneWeight: 1810 }
+        ];
+
+        let sandConeDB = JSON.parse(localStorage.getItem('sandConeDB'));
+        if (!sandConeDB || sandConeDB.length === 0) {
+            sandConeDB = defaultSandConesData;
+            localStorage.setItem('sandConeDB', JSON.stringify(sandConeDB));
+        }
+
+        let savedTests = JSON.parse(localStorage.getItem('fieldDensityHistory')) || [];
+
+        // --- Init ---
+        function init() {
+            renderProctorDropdown();
+            renderSandConeDropdown();
+            renderHistoryTable();
+            
+            document.getElementById('proctorSelect').value = proctorDB[0]?.id || 'custom';
+            document.getElementById('sandConeSelect').value = sandConeDB[0]?.id || 'custom';
+            
+            loadProctor();
+            loadSandCone();
+            
+            // Set Print Date
+            document.getElementById('printDate').innerText = new Date().toLocaleDateString('en-GB');
+        }
+
+        function switchTab(tab) {
+            document.getElementById('tabTest').classList.toggle('hidden', tab !== 'test');
+            document.getElementById('tabHistory').classList.toggle('hidden', tab !== 'history');
+            
+            document.getElementById('btnTabTest').className = tab === 'test' 
+                ? 'px-4 py-2 rounded-lg bg-blue-50 text-blue-700 font-medium transition-colors text-sm'
+                : 'px-4 py-2 rounded-lg text-slate-600 hover:bg-slate-100 font-medium transition-colors text-sm';
+                
+            document.getElementById('btnTabHistory').className = tab === 'history' 
+                ? 'px-4 py-2 rounded-lg bg-blue-50 text-blue-700 font-medium transition-colors text-sm'
+                : 'px-4 py-2 rounded-lg text-slate-600 hover:bg-slate-100 font-medium transition-colors text-sm';
+        }
+
+        // --- Sand Cone DB ---
+        function renderSandConeDropdown() {
+            const select = document.getElementById('sandConeSelect');
+            const currentVal = select.value;
+            select.innerHTML = '<option value="custom">-- Custom --</option>';
+            sandConeDB.forEach(sc => {
+                const opt = document.createElement('option');
+                opt.value = sc.id;
+                opt.innerText = `${sc.name} [A:${sc.density}, B:${sc.coneWeight}]`;
+                select.appendChild(opt);
+            });
+            if(sandConeDB.find(sc => sc.id === currentVal)) select.value = currentVal;
+            else select.value = sandConeDB.length > 0 ? sandConeDB[0].id : 'custom';
+        }
+
+        function loadSandCone() {
+            const val = document.getElementById('sandConeSelect').value;
+            if (val === 'custom') return;
+            const sc = sandConeDB.find(x => x.id === val);
+            if (sc) {
+                document.getElementById('valA').value = sc.density;
+                document.getElementById('valB').value = sc.coneWeight;
+                calculate();
+            }
+        }
+
+        function openSandConeModal() { document.getElementById('sandConeModal').classList.remove('hidden'); renderSandConeTable(); resetSandConeForm(); }
+        function closeSandConeModal() { document.getElementById('sandConeModal').classList.add('hidden'); }
+
+        function renderSandConeTable() {
+            const tbody = document.getElementById('sandConeTableBody');
+            tbody.innerHTML = '';
+            sandConeDB.forEach(sc => {
+                const tr = document.createElement('tr');
+                tr.className = "border-b hover:bg-slate-50";
+                tr.innerHTML = `
+                    <td class="p-3 font-medium text-slate-700">${sc.name}</td>
+                    <td class="p-3 text-blue-600">${parseFloat(sc.density).toFixed(3)}</td>
+                    <td class="p-3 text-slate-600">${parseFloat(sc.coneWeight).toFixed(0)}</td>
+                    <td class="p-3 text-center">
+                        <button onclick="editSandCone('${sc.id}')" class="text-blue-500 hover:text-blue-700 mx-1"><i class="fas fa-edit"></i></button>
+                        <button onclick="deleteSandCone('${sc.id}')" class="text-red-400 hover:text-red-600 mx-1"><i class="fas fa-trash"></i></button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function resetSandConeForm() {
+            document.getElementById('editSandConeId').value = '';
+            document.getElementById('scName').value = '';
+            document.getElementById('scDensity').value = '';
+            document.getElementById('scConeWeight').value = '';
+            document.getElementById('scFormTitle').innerText = 'Add New Equipment';
+        }
+
+        function saveSandConeForm() {
+            const id = document.getElementById('editSandConeId').value;
+            const name = document.getElementById('scName').value;
+            const density = parseFloat(document.getElementById('scDensity').value);
+            const coneWeight = parseFloat(document.getElementById('scConeWeight').value);
+
+            if (!name || isNaN(density) || isNaN(coneWeight)) return alert("Please fill all required fields.");
+
+            if (id) {
+                const index = sandConeDB.findIndex(sc => sc.id === id);
+                if(index !== -1) sandConeDB[index] = { id, name, density, coneWeight };
+            } else {
+                sandConeDB.push({ id: 'sc_' + Date.now(), name, density, coneWeight });
+            }
+            localStorage.setItem('sandConeDB', JSON.stringify(sandConeDB));
+            renderSandConeTable(); renderSandConeDropdown(); resetSandConeForm();
+        }
+
+        function editSandCone(id) {
+            const sc = sandConeDB.find(x => x.id === id);
+            if (!sc) return;
+            document.getElementById('editSandConeId').value = sc.id;
+            document.getElementById('scName').value = sc.name;
+            document.getElementById('scDensity').value = sc.density;
+            document.getElementById('scConeWeight').value = sc.coneWeight;
+            document.getElementById('scFormTitle').innerText = 'Edit Equipment';
+        }
+
+        function deleteSandCone(id) {
+            if(confirm("Delete this equipment?")) {
+                sandConeDB = sandConeDB.filter(sc => sc.id !== id);
+                localStorage.setItem('sandConeDB', JSON.stringify(sandConeDB));
+                renderSandConeTable(); renderSandConeDropdown();
+            }
+        }
+
+        // --- Proctor DB ---
+        function renderProctorDropdown() {
+            const select = document.getElementById('proctorSelect');
+            const currentVal = select.value;
+            select.innerHTML = '<option value="custom">-- Custom --</option>';
+            
+            const groups = [...new Set(proctorDB.map(p => p.group))];
+            groups.forEach(g => {
+                const optgroup = document.createElement('optgroup');
+                optgroup.label = `Group: ${g || 'Other'}`;
+                proctorDB.filter(p => p.group === g).forEach(p => {
+                    const opt = document.createElement('option');
+                    opt.value = p.id;
+                    opt.innerText = `${p.location} (${p.type}) [OMC: ${p.omc.toFixed(2)}, MDD: ${p.mdd.toFixed(3)}]`;
+                    optgroup.appendChild(opt);
+                });
+                select.appendChild(optgroup);
+            });
+            if(proctorDB.find(p => p.id === currentVal)) select.value = currentVal;
+            else select.value = 'custom';
+        }
+
+        function loadProctor() {
+            const val = document.getElementById('proctorSelect').value;
+            if (val === 'custom') {
+                document.getElementById('valOMC').value = '';
+                document.getElementById('valMDD').value = '';
+                calculate();
+                return;
+            }
+            const p = proctorDB.find(x => x.id === val);
+            if (p) {
+                document.getElementById('valOMC').value = p.omc;
+                document.getElementById('valMDD').value = p.mdd;
+                calculate();
+            }
+        }
+
+        function openProctorModal() { document.getElementById('proctorModal').classList.remove('hidden'); renderProctorTable(); resetProctorForm(); }
+        function closeProctorModal() { document.getElementById('proctorModal').classList.add('hidden'); }
+
+        function renderProctorTable() {
+            const tbody = document.getElementById('proctorTableBody');
+            tbody.innerHTML = '';
+            proctorDB.forEach(p => {
+                const tr = document.createElement('tr');
+                tr.className = "border-b hover:bg-slate-50";
+                tr.innerHTML = `
+                    <td class="p-3"><span class="px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs font-bold">${p.group}</span></td>
+                    <td class="p-3 font-medium text-slate-700">${p.location}</td>
+                    <td class="p-3 text-slate-500 text-xs">${p.type}</td>
+                    <td class="p-3 text-amber-600 font-medium">${parseFloat(p.omc).toFixed(2)}</td>
+                    <td class="p-3 text-emerald-600 font-medium">${parseFloat(p.mdd).toFixed(3)}</td>
+                    <td class="p-3 text-center">
+                        <button onclick="editProctor('${p.id}')" class="text-blue-500 hover:text-blue-700 mx-1"><i class="fas fa-edit"></i></button>
+                        <button onclick="deleteProctor('${p.id}')" class="text-red-400 hover:text-red-600 mx-1"><i class="fas fa-trash"></i></button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function resetProctorForm() {
+            document.getElementById('editProctorId').value = '';
+            document.getElementById('procGroup').value = '';
+            document.getElementById('procLocation').value = '';
+            document.getElementById('procType').value = 'Standard';
+            document.getElementById('procOMC').value = '';
+            document.getElementById('procMDD').value = '';
+            document.getElementById('modalFormTitle').innerText = 'Add New Reference';
+        }
+
+        function saveProctorForm() {
+            const id = document.getElementById('editProctorId').value;
+            const group = document.getElementById('procGroup').value || 'General';
+            const location = document.getElementById('procLocation').value;
+            const type = document.getElementById('procType').value;
+            const omc = parseFloat(document.getElementById('procOMC').value);
+            const mdd = parseFloat(document.getElementById('procMDD').value);
+
+            if (!location || isNaN(omc) || isNaN(mdd)) return alert("Please fill Location, OMC, and MDD");
+
+            if (id) {
+                const index = proctorDB.findIndex(p => p.id === id);
+                if(index !== -1) proctorDB[index] = { id, group, location, type, omc, mdd };
+            } else {
+                proctorDB.push({ id: 'p_' + Date.now(), group, location, type, omc, mdd });
+            }
+            localStorage.setItem('proctorDB', JSON.stringify(proctorDB));
+            renderProctorTable(); renderProctorDropdown(); resetProctorForm();
+        }
+
+        function editProctor(id) {
+            const p = proctorDB.find(x => x.id === id);
+            if (!p) return;
+            document.getElementById('editProctorId').value = p.id;
+            document.getElementById('procGroup').value = p.group;
+            document.getElementById('procLocation').value = p.location;
+            document.getElementById('procType').value = p.type;
+            document.getElementById('procOMC').value = p.omc;
+            document.getElementById('procMDD').value = p.mdd;
+            document.getElementById('modalFormTitle').innerText = 'Edit Reference';
+        }
+
+        function deleteProctor(id) {
+            if(confirm("Delete this reference?")) {
+                proctorDB = proctorDB.filter(p => p.id !== id);
+                localStorage.setItem('proctorDB', JSON.stringify(proctorDB));
+                renderProctorTable(); renderProctorDropdown();
+            }
+        }
+
+        // --- Calculations ---
+        function calculate() {
+            const A = parseFloat(document.getElementById('valA').value) || 0;
+            const B = parseFloat(document.getElementById('valB').value) || 0;
+            const C1 = parseFloat(document.getElementById('valC1').value) || 0;
+            const C2 = parseFloat(document.getElementById('valC2').value) || 0;
+            const C3 = parseFloat(document.getElementById('valC3').value) || 0;
+            const OMC = parseFloat(document.getElementById('valOMC').value) || 0;
+            
+            const wetSoil = parseFloat(document.getElementById('wetSoilHole').value) || 0;
+            const D1 = parseFloat(document.getElementById('valD1').value) || 0;
+            const D2 = parseFloat(document.getElementById('valD2').value) || 0;
+            const MDD = parseFloat(document.getElementById('valMDD').value) || 0;
+            const targetCompaction = parseFloat(document.getElementById('targetCompaction').value) || 95;
+
+            // Section C Calc
+            let C4 = Math.max(0, C1 - C3);
+            let C5 = Math.max(0, C2 - C3);
+            let C6 = 0;
+            if (C1 > 0 && C2 > 0 && C3 > 0) {
+                C4 = C1 - C2; 
+                C5 = C2 - C3;
+                if (C5 > 0) C6 = (C4 / C5) * 100;
+                
+                document.getElementById('outC4').innerText = C4.toFixed(2) + ' g';
+                document.getElementById('outC5').innerText = C5.toFixed(2) + ' g';
+                document.getElementById('outC6').innerText = C6.toFixed(2) + ' %';
+            } else {
+                document.getElementById('outC4').innerText = '0.00 g';
+                document.getElementById('outC5').innerText = '0.00 g';
+                document.getElementById('outC6').innerText = '0.00 %';
+            }
+
+            // Section D Calc
+            let compaction = 0, dryDensity = 0, D3 = 0, D4 = 0, D5 = 0, D6 = 0;
+            if (D1 > 0 && D2 > 0 && wetSoil > 0 && A > 0 && B > 0) {
+                D3 = D1 - D2;
+                D4 = D3 - B;
+                D5 = D4 / A;
+                
+                document.getElementById('outD3').innerText = D3.toFixed(1) + ' g';
+                document.getElementById('outD4').innerText = D4.toFixed(1) + ' g';
+                document.getElementById('outD5').innerText = D5.toFixed(1) + ' cm³';
+
+                if (D5 > 0) {
+                    D6 = wetSoil / D5;
+                    document.getElementById('outD6').innerText = D6.toFixed(3) + ' g/cm³';
+                    if (C6 > 0) {
+                        dryDensity = D6 / (1 + (C6 / 100));
+                        document.getElementById('outD7').innerText = dryDensity.toFixed(3) + ' g/cm³';
+                        if (MDD > 0) compaction = (dryDensity / MDD) * 100;
+                    }
+                }
+            } else {
+                document.getElementById('outD3').innerText = '0.0 g';
+                document.getElementById('outD4').innerText = '0.0 g';
+                document.getElementById('outD5').innerText = '0.0 cm³';
+                document.getElementById('outD6').innerText = '0.000 g/cm³';
+                document.getElementById('outD7').innerText = '0.000 g/cm³';
+            }
+
+            updateDashboard(compaction, C6, OMC, targetCompaction);
+            updateVisualDiagram(D1, D2, D4); 
+        }
+
+        function updateDashboard(compaction, mc, omc, targetComp) {
+            const compEl = document.getElementById('txtComp');
+            const printCompEl = document.getElementById('printTxtComp');
+            const gauge = document.getElementById('gaugeComp');
+            const header = document.getElementById('statusHeader');
+            const statusTxt = document.getElementById('statusText');
+            
+            const compText = compaction > 0 ? compaction.toFixed(1) : "0";
+            compEl.innerText = compText;
+            printCompEl.innerText = compText + "%";
+
+            let strokeOffset = 251.2;
+            if (compaction > 0) {
+                strokeOffset = 251.2 - (251.2 * Math.min(compaction / 110, 1));
+            }
+            gauge.style.strokeDashoffset = strokeOffset;
+
+            let mDiff = mc > 0 && omc > 0 ? (mc - omc) : null;
+            const diffEl = document.getElementById('txtMoistureDiff');
+            if (mDiff !== null) {
+                const sign = mDiff > 0 ? "+" : "";
+                diffEl.innerText = sign + mDiff.toFixed(2) + "%";
+                diffEl.className = `text-lg font-black ${Math.abs(mDiff) <= 2 ? "text-emerald-500" : "text-amber-500"}`;
+            } else {
+                diffEl.innerText = "-";
+                diffEl.className = "text-lg font-black text-slate-400";
+            }
+
+            if (compaction === 0) {
+                header.className = "bg-slate-500 text-white text-center py-2 transition-colors duration-300";
+                statusTxt.innerText = "WAITING";
+                gauge.style.stroke = "#cbd5e1";
+            } else if (compaction >= targetComp && (mDiff !== null && Math.abs(mDiff) <= 2)) {
+                header.className = "bg-emerald-500 text-white text-center py-2 transition-colors duration-300";
+                statusTxt.innerText = "PASS";
+                gauge.style.stroke = "#10b981";
+            } else if (compaction >= targetComp) {
+                header.className = "bg-amber-500 text-white text-center py-2 transition-colors duration-300";
+                statusTxt.innerText = "CHK MOISTURE";
+                gauge.style.stroke = "#10b981";
+            } else {
+                header.className = "bg-red-500 text-white text-center py-2 transition-colors duration-300";
+                statusTxt.innerText = "FAIL";
+                gauge.style.stroke = "#ef4444";
+            }
+        }
+
+        function updateVisualDiagram(d1, d2, holeSand) {
+            const jarSand = document.getElementById('visualJarSand');
+            const hole = document.getElementById('visualHoleSand');
+            const jarText = document.getElementById('jarSandText');
+            const holeText = document.getElementById('holeSandText');
+
+            if (d1 === 0 && d2 === 0 && holeSand === 0) {
+                jarSand.style.height = '100%'; hole.style.height = '0%';
+                jarText.innerText = '0 g'; holeText.innerText = '0 g';
+                return;
+            }
+            
+            let jarPercentage = (d2 / d1) * 100;
+            jarSand.style.height = `${Math.min(Math.max(jarPercentage, 0), 100)}%`;
+            jarText.innerText = `${d2.toFixed(0)} g`;
+
+            let holePercentage = (holeSand / 4000) * 100; // Assume 4kg max hole
+            hole.style.height = `${Math.min(Math.max(holePercentage, 0), 100)}%`;
+            holeText.innerText = `${holeSand.toFixed(0)} g`;
+        }
+
+        // --- History ---
+        function saveCurrentTest() {
+            const rfi = document.getElementById('rfiNo').value || "-";
+            const loc = document.getElementById('testLocation').value || "No Name";
+            const comp = parseFloat(document.getElementById('txtComp').innerText);
+            
+            if(comp === 0) return alert("Please fill data to calculate first.");
+
+            const isPass = document.getElementById('statusText').innerText === "PASS";
+            const selRef = document.getElementById('proctorSelect');
+
+            const testData = {
+                id: Date.now(),
+                date: new Date().toLocaleString('en-GB'),
+                rfi: rfi, location: loc,
+                ref: selRef.options[selRef.selectedIndex].text,
+                compaction: comp, isPass: isPass,
+                inputs: {
+                    rfi: rfi, loc: loc, targetComp: document.getElementById('targetCompaction').value,
+                    proctor: selRef.value, sandCone: document.getElementById('sandConeSelect').value,
+                    a: document.getElementById('valA').value, b: document.getElementById('valB').value,
+                    c1: document.getElementById('valC1').value, c2: document.getElementById('valC2').value,
+                    c3: document.getElementById('valC3').value, omc: document.getElementById('valOMC').value,
+                    wet: document.getElementById('wetSoilHole').value, d1: document.getElementById('valD1').value,
+                    d2: document.getElementById('valD2').value, mdd: document.getElementById('valMDD').value
+                }
+            };
+            savedTests.unshift(testData); 
+            localStorage.setItem('fieldDensityHistory', JSON.stringify(savedTests));
+            renderHistoryTable(); alert("Data saved successfully!");
+        }
+
+        function renderHistoryTable() {
+            const tbody = document.getElementById('historyTableBody');
+            tbody.innerHTML = '';
+            if(savedTests.length === 0) return tbody.innerHTML = '<tr><td colspan="7" class="p-4 text-center text-slate-500">No records found.</td></tr>';
+
+            savedTests.forEach(test => {
+                const tr = document.createElement('tr');
+                tr.className = "border-b hover:bg-slate-50";
+                tr.innerHTML = `
+                    <td class="p-3">${test.date}</td>
+                    <td class="p-3 font-medium text-blue-600">${test.rfi}</td>
+                    <td class="p-3 font-medium text-slate-700">${test.location}</td>
+                    <td class="p-3 text-xs truncate max-w-[150px]">${test.ref}</td>
+                    <td class="p-3 text-right font-bold">${test.compaction.toFixed(1)}%</td>
+                    <td class="p-3 text-center"><span class="px-2 py-1 ${test.isPass ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'} rounded-full text-xs font-bold">${test.isPass ? 'PASS' : 'FAIL'}</span></td>
+                    <td class="p-3 text-center">
+                        <button onclick="loadTestFromHistory(${test.id})" class="text-blue-500 hover:text-blue-700 mx-1"><i class="fas fa-folder-open"></i></button>
+                        <button onclick="deleteTest(${test.id})" class="text-red-400 hover:text-red-600 mx-1"><i class="fas fa-trash"></i></button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function loadTestFromHistory(id) {
+            const t = savedTests.find(x => x.id === id);
+            if (!t) return;
+            document.getElementById('rfiNo').value = t.inputs.rfi || '';
+            document.getElementById('testLocation').value = t.inputs.loc;
+            document.getElementById('targetCompaction').value = t.inputs.targetComp || 95;
+            document.getElementById('proctorSelect').value = t.inputs.proctor;
+            document.getElementById('sandConeSelect').value = t.inputs.sandCone || 'custom';
+            document.getElementById('valA').value = t.inputs.a; document.getElementById('valB').value = t.inputs.b;
+            document.getElementById('valC1').value = t.inputs.c1; document.getElementById('valC2').value = t.inputs.c2;
+            document.getElementById('valC3').value = t.inputs.c3; document.getElementById('valOMC').value = t.inputs.omc;
+            document.getElementById('wetSoilHole').value = t.inputs.wet; document.getElementById('valD1').value = t.inputs.d1;
+            document.getElementById('valD2').value = t.inputs.d2; document.getElementById('valMDD').value = t.inputs.mdd;
+            switchTab('test'); calculate();
+        }
+
+        function deleteTest(id) {
+            if(confirm("Delete this record?")) {
+                savedTests = savedTests.filter(t => t.id !== id);
+                localStorage.setItem('fieldDensityHistory', JSON.stringify(savedTests));
+                renderHistoryTable();
+            }
+        }
+
+        function clearAllHistory() {
+            if(confirm("Clear all history? This cannot be undone.")) {
+                savedTests = []; localStorage.removeItem('fieldDensityHistory'); renderHistoryTable();
+            }
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
